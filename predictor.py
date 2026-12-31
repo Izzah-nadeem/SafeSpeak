@@ -1,4 +1,4 @@
-import re
+```python
 import numpy as np
 import torch
 
@@ -15,12 +15,21 @@ from config import DATASETS
 def _label(value, dataset_name, bundle):
     if dataset_name == "CAD":
         encoder = bundle["label_encoder"]
+
+        if isinstance(value, str) and not value.isdigit():
+            return value
+
         try:
             return str(encoder.inverse_transform([int(value)])[0])
         except Exception:
-            pass
+            return str(value)
 
-    return DATASETS[dataset_name]["labels"].get(int(value), str(value))
+    if isinstance(value, str) and not value.isdigit():
+        return value
+
+    return DATASETS[dataset_name]["labels"].get(
+        int(value), str(value)
+    )
 
 
 def _mean_vector(text, w2v, dataset_name):
@@ -70,12 +79,12 @@ def predict_all(text, dataset_name, bundle):
     else:
         tfidf_text = clean_cad(text)
 
-    # Step 2: TF-IDF vector
+    # Step 2: TF-IDF
     tfidf_vector = bundle["tfidf_vectorizer"].transform(
         [tfidf_text]
     )
 
-    # Step 3: Word2Vec vector
+    # Step 3: Word2Vec
     w2v_vector = _mean_vector(
         text,
         bundle["w2v"],
@@ -101,11 +110,11 @@ def predict_all(text, dataset_name, bundle):
     model = bundle["bert_model"]
     model.eval()
 
-    # Remove unsupported token_type_ids
     encoded.pop("token_type_ids", None)
 
     with torch.no_grad():
         logits = model(**encoded).logits
+
         probs = torch.softmax(
             logits,
             dim=-1
@@ -118,7 +127,7 @@ def predict_all(text, dataset_name, bundle):
         for i, p in enumerate(probs)
     }
 
-    # Step 7: Get predictions from all three models
+    # Step 7: Predictions from all three models
     results = {
         "TF–IDF": _probabilities(
             bundle["tfidf_classifier"],
@@ -137,7 +146,7 @@ def predict_all(text, dataset_name, bundle):
         "DistilBERT": bert_probs,
     }
 
-    # Step 8: Find final predicted labels and confidence
+    # Step 8: Final predictions
     final = {}
 
     for model_name, probability_map in results.items():
@@ -154,3 +163,4 @@ def predict_all(text, dataset_name, bundle):
         }
 
     return final
+```
